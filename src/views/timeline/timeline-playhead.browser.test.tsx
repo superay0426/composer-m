@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
 import { useEffect, useRef, useState } from "react";
-import { TimelinePlayhead } from "@/views/timeline/timeline-playhead";
+import { describe, expect, it } from "vitest";
 import { useAudioStore } from "@/stores/audio";
-import { useTimelineStore, GUTTER_WIDTH } from "@/views/timeline/timeline-store";
 import { render } from "@/test/render";
+import { TimelinePlayhead } from "@/views/timeline/timeline-playhead";
+import { GUTTER_WIDTH, useTimelineStore } from "@/views/timeline/timeline-store";
 import { syncViewScroll } from "@/views/timeline/view-scroll";
 
 function Harness({ containerHeight = 200 }: { containerHeight?: number }) {
@@ -107,13 +107,19 @@ describe("TimelinePlayhead", () => {
     const rect = container.getBoundingClientRect();
     const rightEdgeX = rect.right - 5;
 
-    playhead.dispatchEvent(new MouseEvent("mousedown", { button: 0, clientX: rect.left + 100, bubbles: true }));
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: rightEdgeX, clientY: rect.top + 20, bubbles: true }));
+    playhead.dispatchEvent(
+      new PointerEvent("pointerdown", { button: 0, pointerId: 1, clientX: rect.left + 100, bubbles: true }),
+    );
+    document.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 1, clientX: rightEdgeX, clientY: rect.top + 20, bubbles: true }),
+    );
 
     await expect.poll(() => container.scrollLeft).toBeGreaterThan(0);
 
     const scrolledTo = container.scrollLeft;
-    document.dispatchEvent(new MouseEvent("mouseup", { clientX: rightEdgeX, clientY: rect.top + 20, bubbles: true }));
+    document.dispatchEvent(
+      new PointerEvent("pointerup", { pointerId: 1, clientX: rightEdgeX, clientY: rect.top + 20, bubbles: true }),
+    );
 
     await waitForFrames(6);
     expect(container.scrollLeft).toBeLessThanOrEqual(scrolledTo + 1);
@@ -134,11 +140,17 @@ describe("TimelinePlayhead", () => {
     const rect = container.getBoundingClientRect();
     const leftEdgeX = rect.left + GUTTER_WIDTH + 5;
 
-    playhead.dispatchEvent(new MouseEvent("mousedown", { button: 0, clientX: rect.left + 200, bubbles: true }));
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: leftEdgeX, clientY: rect.top + 20, bubbles: true }));
+    playhead.dispatchEvent(
+      new PointerEvent("pointerdown", { button: 0, pointerId: 1, clientX: rect.left + 200, bubbles: true }),
+    );
+    document.dispatchEvent(
+      new PointerEvent("pointermove", { pointerId: 1, clientX: leftEdgeX, clientY: rect.top + 20, bubbles: true }),
+    );
 
     await expect.poll(() => container.scrollLeft).toBeLessThan(400);
 
-    document.dispatchEvent(new MouseEvent("mouseup", { clientX: leftEdgeX, clientY: rect.top + 20, bubbles: true }));
+    document.dispatchEvent(
+      new PointerEvent("pointerup", { pointerId: 1, clientX: leftEdgeX, clientY: rect.top + 20, bubbles: true }),
+    );
   });
 });

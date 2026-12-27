@@ -41,7 +41,8 @@ const AudioEngine: React.FC = () => {
   const volume = useAudioStore((s) => s.volume);
   const isMuted = useAudioStore((s) => s.isMuted);
   const audioElement = useAudioStore((s) => s.audioElement);
-  const setCurrentTime = useAudioStore((s) => s.setCurrentTime);
+  const setCurrentTimeFromAudio = useAudioStore((s) => s.setCurrentTimeFromAudio);
+  const completeAudioSeek = useAudioStore((s) => s.completeAudioSeek);
   const setDuration = useAudioStore((s) => s.setDuration);
   const setIsPlaying = useAudioStore((s) => s.setIsPlaying);
   const setIsLoading = useAudioStore((s) => s.setIsLoading);
@@ -143,7 +144,10 @@ const AudioEngine: React.FC = () => {
       if (initialIsPlaying) playOrRevert(audio, setIsPlaying);
 
       const handleLoadedMetadata = () => setDuration(audio.duration);
-      const handleTimeUpdate = () => setCurrentTime(audio.currentTime);
+      const handleTimeUpdate = () => setCurrentTimeFromAudio(audio.currentTime);
+      const handleSeeked = () => {
+        if (!audio.seeking) completeAudioSeek(audio.currentTime);
+      };
       const handleEnded = () => setIsPlaying(false);
       const handleError = (e: Event) => {
         console.error(LOG_PREFIX, "Audio error:", e);
@@ -151,6 +155,7 @@ const AudioEngine: React.FC = () => {
 
       audio.addEventListener("loadedmetadata", handleLoadedMetadata);
       audio.addEventListener("timeupdate", handleTimeUpdate);
+      audio.addEventListener("seeked", handleSeeked);
       const rangeEvents = ["playing", "timeupdate", "seeking", "volumechange", "pause"];
       for (const event of rangeEvents) audio.addEventListener(event, notePlaybackTime);
       audio.addEventListener("ended", handleEnded);
@@ -161,6 +166,7 @@ const AudioEngine: React.FC = () => {
       teardown = () => {
         audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
         audio.removeEventListener("timeupdate", handleTimeUpdate);
+        audio.removeEventListener("seeked", handleSeeked);
         for (const event of rangeEvents) audio.removeEventListener(event, notePlaybackTime);
         audio.removeEventListener("ended", handleEnded);
         audio.removeEventListener("error", handleError);
@@ -184,7 +190,15 @@ const AudioEngine: React.FC = () => {
       registerAudioElement(null);
       scrubStemRouter.clearCache();
     };
-  }, [source, setDuration, setCurrentTime, setIsPlaying, setIsLoading, registerAudioElement]);
+  }, [
+    source,
+    setDuration,
+    setCurrentTimeFromAudio,
+    completeAudioSeek,
+    setIsPlaying,
+    setIsLoading,
+    registerAudioElement,
+  ]);
 
   useEffect(() => {
     const audio = audioRef.current;

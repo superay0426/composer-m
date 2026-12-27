@@ -25,10 +25,10 @@ interface PlayheadDragConfig {
   snapTime: (time: number, bypass: boolean) => number;
 }
 
-type DragStart = Pick<MouseEvent, "button" | "clientX" | "metaKey" | "ctrlKey" | "preventDefault">;
+type DragStart = Pick<PointerEvent, "button" | "clientX" | "metaKey" | "ctrlKey" | "pointerId" | "preventDefault">;
 
 interface PlayheadDrag {
-  onMouseDown: (e: DragStart, atPointer?: boolean) => void;
+  onPointerDown: (e: DragStart, atPointer?: boolean) => void;
   dispose: () => void;
 }
 
@@ -51,16 +51,16 @@ function createPlayheadDrag(config: PlayheadDragConfig): PlayheadDrag {
     return Math.min(config.getDuration(), xToTime(clientX, parentRect, config.getZoom(), scrollLeft));
   };
 
-  const onMouseDown = (e: DragStart, atPointer = false): void => {
-    if (e.button !== 0) return;
+  const onPointerDown = (e: DragStart, atPointer = false): void => {
+    if (e.button !== 0 || activeCleanup) return;
 
     e.preventDefault();
     config.setIsPlaying(false);
-    activeCleanup?.();
 
     config.setDraggingPlayhead(true, config.getCurrentTime());
 
     let pointerX = e.clientX;
+    const pointerId = e.pointerId;
     let metaHeld = holdsSnapBypass(e);
     let prevSample: ScrubSample | null = null;
     let unsubscribeEdgeScroll: (() => void) | null = null;
@@ -108,7 +108,10 @@ function createPlayheadDrag(config: PlayheadDragConfig): PlayheadDrag {
       dragToPointer(viewScrollLeft());
     };
 
-    const handleMouseMove = (moveEvent: Pick<MouseEvent, "clientX" | "metaKey" | "ctrlKey">): void => {
+    const handlePointerMove = (
+      moveEvent: Pick<PointerEvent, "pointerId" | "clientX" | "metaKey" | "ctrlKey">,
+    ): void => {
+      if (moveEvent.pointerId !== pointerId) return;
       metaHeld = holdsSnapBypass(moveEvent);
       pointerX = moveEvent.clientX;
       const container = config.getScrollContainer();
@@ -126,7 +129,8 @@ function createPlayheadDrag(config: PlayheadDragConfig): PlayheadDrag {
       activeCleanup = null;
     };
 
-    const handleMouseUp = (upEvent: MouseEvent): void => {
+    const handlePointerUp = (upEvent: PointerEvent): void => {
+      if (upEvent.pointerId !== pointerId) return;
       const time = computeTimeFromPointer(upEvent.clientX);
       if (time !== null) {
         const target = config.snapTime(time, holdsSnapBypass(upEvent));
@@ -137,22 +141,27 @@ function createPlayheadDrag(config: PlayheadDragConfig): PlayheadDrag {
       cleanup();
     };
 
+    const handlePointerCancel = (cancelEvent: PointerEvent): void => {
+      if (cancelEvent.pointerId === pointerId) cleanup();
+    };
+
     activeCleanup = cleanup;
-    document.addEventListener("mousemove", handleMouseMove, { signal: controller.signal });
-    document.addEventListener("mouseup", handleMouseUp, { signal: controller.signal });
+    document.addEventListener("pointermove", handlePointerMove, { signal: controller.signal });
+    document.addEventListener("pointerup", handlePointerUp, { signal: controller.signal });
+    document.addEventListener("pointercancel", handlePointerCancel, { signal: controller.signal });
     window.addEventListener("blur", lowerPointerShield, { signal: controller.signal });
     unsubscribeEdgeScroll = subscribeFrame({ read: readEdgeScroll, write: writeEdgeScroll }, EDGE_SCROLL_LABEL);
-    if (atPointer) handleMouseMove(e);
+    if (atPointer) handlePointerMove(e);
   };
 
   const dispose = (): void => {
     activeCleanup?.();
   };
 
-  return { onMouseDown, dispose };
+  return { onPointerDown, dispose };
 }
 
 // -- Exports -------------------------------------------------------------------
 
-export { createPlayheadDrag };
 export type { PlayheadDragConfig };
+export { createPlayheadDrag };

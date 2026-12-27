@@ -1,3 +1,4 @@
+import { IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-react";
 import { MeterBridge } from "@/audio/deck/meter-bridge";
 import { OverviewScrub } from "@/audio/deck/overview-scrub";
 import { RateKnob } from "@/audio/deck/rate-knob";
@@ -13,12 +14,13 @@ import { selectIsCountingIn, useSyncCountInStore } from "@/stores/sync-count-in"
 import { KEEPS_POPOVERS_OPEN_PROPS } from "@/ui/keeps-popovers-open";
 import { Key } from "@/ui/key";
 import { cn } from "@/utils/cn";
-import { IconPlayerPauseFilled, IconPlayerPlayFilled } from "@tabler/icons-react";
 
 // -- Constants ----------------------------------------------------------------
 
 const MODULE_STYLES =
   "relative flex items-center gap-2.5 h-full px-3.5 first:pl-0 last:pr-0 [&+&]:before:absolute [&+&]:before:left-0 [&+&]:before:inset-y-[18px] [&+&]:before:w-px [&+&]:before:bg-(--divider)";
+const MOBILE_MODULE_STYLES =
+  "max-[720px]:h-auto max-[720px]:px-1 max-[720px]:first:pl-0 max-[720px]:last:pr-0 max-[720px]:before:hidden";
 
 // -- Helpers ------------------------------------------------------------------
 
@@ -29,8 +31,14 @@ function pressPlayKey(): void {
 
 // -- Components ---------------------------------------------------------------
 
-const DeckModule: React.FC<{ className?: string; children: React.ReactNode }> = ({ className, children }) => (
-  <div className={cn(MODULE_STYLES, className)}>{children}</div>
+const DeckModule: React.FC<{ module: string; className?: string; children: React.ReactNode }> = ({
+  module,
+  className,
+  children,
+}) => (
+  <div data-transport-module={module} className={cn(MODULE_STYLES, className)}>
+    {children}
+  </div>
 );
 
 const PlayKey: React.FC = () => {
@@ -60,27 +68,47 @@ const AudioPlayer: React.FC = () => {
     <div
       data-transport-deck
       {...KEEPS_POPOVERS_OPEN_PROPS}
-      className="grid grid-cols-[auto_auto_minmax(280px,1fr)_auto_auto_auto] items-center h-20 shrink-0 px-2 select-none"
+      className="grid grid-cols-[auto_auto_minmax(280px,1fr)_auto_auto_auto] items-center h-20 shrink-0 px-2 select-none max-[720px]:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] max-[720px]:grid-rows-[auto_56px_auto] max-[720px]:gap-x-1 max-[720px]:gap-y-0.5 max-[720px]:h-auto max-[720px]:px-2 max-[720px]:py-1"
     >
-      <DeckModule>
+      <DeckModule
+        module="play"
+        className={cn(MOBILE_MODULE_STYLES, "max-[720px]:[grid-column:1] max-[720px]:[grid-row:1]")}
+      >
         <PlayKey />
       </DeckModule>
-      <DeckModule>
+      <DeckModule
+        module="time"
+        className={cn(MOBILE_MODULE_STYLES, "max-[720px]:[grid-column:2/-1] max-[720px]:[grid-row:1]")}
+      >
         <TimeReadout />
       </DeckModule>
-      <DeckModule className="min-w-[280px]">
+      <DeckModule
+        module="overview"
+        className={cn(
+          "min-w-[280px]",
+          MOBILE_MODULE_STYLES,
+          "max-[720px]:min-w-0 max-[720px]:[grid-column:1/-1] max-[720px]:[grid-row:2]",
+        )}
+      >
         <OverviewScrub />
       </DeckModule>
       {showLevelMeters && (
-        <DeckModule className="max-[1279px]:hidden">
+        <DeckModule module="meters" className="max-[1279px]:hidden">
           <MeterBridge />
         </DeckModule>
       )}
-      <DeckModule className="gap-3">
-        <RateKnob />
-        <VolumeKnob />
+      <DeckModule module="controls" className={cn("gap-3", MOBILE_MODULE_STYLES, "max-[720px]:contents")}>
+        <div className="contents max-[720px]:[grid-column:1] max-[720px]:[grid-row:3]">
+          <RateKnob />
+        </div>
+        <div className="contents max-[720px]:[grid-column:2] max-[720px]:[grid-row:3]">
+          <VolumeKnob />
+        </div>
       </DeckModule>
-      <DeckModule className="empty:hidden">
+      <DeckModule
+        module="stem"
+        className={cn("empty:hidden", MOBILE_MODULE_STYLES, "max-[720px]:[grid-column:3/-1] max-[720px]:[grid-row:3]")}
+      >
         <StemModule />
       </DeckModule>
     </div>

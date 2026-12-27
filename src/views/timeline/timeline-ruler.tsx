@@ -1,15 +1,15 @@
+import { IconClock } from "@tabler/icons-react";
+import { useEffect, useRef } from "react";
 import { notePlacement } from "@/lib/replay-cue";
 import { useAudioStore } from "@/stores/audio";
-import { CueMarker } from "@/views/timeline/cue-marker";
 import { cn } from "@/utils/cn";
+import { CueMarker } from "@/views/timeline/cue-marker";
 import { placeSnapPoint } from "@/views/timeline/place-snap-point";
 import { noteReplaySpot } from "@/views/timeline/replay-spot-signal";
 import { rulerStep } from "@/views/timeline/ruler-labels";
 import { followRulerScroll } from "@/views/timeline/ruler-scroll";
 import { RunOut } from "@/views/timeline/run-out";
 import { GUTTER_WIDTH, useTimelineStore } from "@/views/timeline/timeline-store";
-import { IconClock } from "@tabler/icons-react";
-import { useEffect, useRef } from "react";
 import { useRulerLabels } from "@/views/timeline/use-ruler-labels";
 import { readViewScroll } from "@/views/timeline/view-scroll";
 
@@ -70,7 +70,7 @@ const TimelineRuler: React.FC<TimelineRulerProps> = ({ scrollContainerRef, track
   };
 
   return (
-    <div className="relative flex shrink-0 h-7 select-none">
+    <div className="relative flex shrink-0 h-7 select-none max-[720px]:h-11">
       <div
         aria-hidden="true"
         className="grid place-items-center w-12 shrink-0 bg-(--gutter-bg) shadow-[inset_-2px_0_0_var(--divider),inset_0_-1px_0_var(--divider)] text-composer-text-faint"
@@ -79,7 +79,10 @@ const TimelineRuler: React.FC<TimelineRulerProps> = ({ scrollContainerRef, track
       </div>
       <div
         ref={laneRef}
-        className={cn("relative flex-1 min-w-0 overflow-hidden", markerMode ? "cursor-crosshair" : "cursor-pointer")}
+        className={cn(
+          "relative flex-1 min-w-0 overflow-hidden touch-none",
+          markerMode ? "cursor-crosshair" : "cursor-pointer",
+        )}
         onPointerDown={seekToPointer}
       >
         <div

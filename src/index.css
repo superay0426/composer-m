@@ -1,10 +1,10 @@
 @import url("https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=Geist+Mono:wght@500;600&display=swap");
-@import "tailwindcss";
-@import "@braccato/core/styles/variables.css" layer(braccato-defaults);
 @import "@braccato/core/styles/lyrics.css";
+@import "@braccato/core/styles/variables.css" layer(braccato-defaults);
 @import "@braccato/core/styles/instrumental.css";
 @import "@braccato/highlight/highlight.css";
+@import "tailwindcss";
 
 @theme {
   /* Background Colors */
@@ -222,7 +222,8 @@ braccato-lyrics [data-outside-focus] {
   filter: none;
   --blyrics-lyric-active-color: color(from var(--blyrics-text-color) srgb r g b / calc(alpha * 0.3));
   --blyrics-lyric-inactive-color: color(
-    from var(--blyrics-text-color) srgb r g b / calc(var(--blyrics-inactive-opacity) * 0.3)
+    from var(--blyrics-text-color) srgb r g b /
+    calc(var(--blyrics-inactive-opacity) * 0.3)
   );
   --blyrics-ui-text-color: color-mix(in oklab, var(--color-composer-text) 30%, transparent);
   --blyrics-translated-color: color-mix(in oklab, var(--color-composer-text) 18%, transparent);
