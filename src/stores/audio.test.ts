@@ -1,6 +1,6 @@
+import { beforeEach, describe, expect, it } from "vitest";
 import { livePlaybackTime, useAudioStore } from "@/stores/audio";
 import { useSettingsStore } from "@/stores/settings";
-import { beforeEach, describe, expect, it } from "vitest";
 
 beforeEach(() => {
   useAudioStore.getState().reset();
@@ -173,6 +173,23 @@ describe("useAudioStore - seekTo", () => {
   it("accepts a valid time", () => {
     useAudioStore.getState().seekTo(5);
     expect(useAudioStore.getState().currentTime).toBe(5);
+  });
+
+  it("regression: ignores a stale timeupdate until the requested seek completes", () => {
+    const audio = document.createElement("audio");
+    Object.defineProperty(audio, "currentTime", { value: 40, writable: true });
+    useAudioStore.setState({ audioElement: audio });
+
+    useAudioStore.getState().seekTo(8);
+    audio.currentTime = 40;
+    expect(livePlaybackTime()).toBe(8);
+    useAudioStore.getState().setCurrentTimeFromAudio(40);
+
+    expect(useAudioStore.getState().currentTime).toBe(8);
+    useAudioStore.getState().setCurrentTimeFromAudio(8.05);
+    expect(useAudioStore.getState().currentTime).toBe(8.05);
+    useAudioStore.getState().completeAudioSeek(8.05);
+    expect(useAudioStore.getState().currentTime).toBe(8.05);
   });
 });
 

@@ -32,9 +32,13 @@ export default defineConfig({
     __APP_COMMIT__: JSON.stringify(buildCommit()),
   },
   resolve: {
-    alias: {
-      "@": resolve(__dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: resolve(__dirname, "./src") },
+      {
+        find: /^image-highlights\.css$/,
+        replacement: "@braccato/core/styles/image-highlights.css",
+      },
+    ],
     conditions: ["onnxruntime-web-use-extern-wasm", "import", "module", "browser", "default"],
   },
   // Listening on IPv4 serves both localhost and 127.0.0.1, which the local preview frame needs.

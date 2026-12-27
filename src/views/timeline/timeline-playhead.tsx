@@ -1,18 +1,18 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useFrameLoop } from "@/hooks/use-frame-loop";
 import { livePlaybackTime, useAudioStore } from "@/stores/audio";
 import { GUTTER_WIDTH } from "@/views/timeline/coords";
 import { CueFlash } from "@/views/timeline/cue-flash";
+import { createPlayheadDrag } from "@/views/timeline/playhead-drag";
 import {
   createPlayheadFrame,
   readPlayheadFrame,
   releasePlayheadFrame,
   writePlayheadFrame,
 } from "@/views/timeline/playhead-frame";
-import { createPlayheadDrag } from "@/views/timeline/playhead-drag";
 import { snapPlayheadTime } from "@/views/timeline/playhead-snap";
 import { useTimelineStore } from "@/views/timeline/timeline-store";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 
 // -- Types ---------------------------------------------------------------------
 
@@ -33,17 +33,17 @@ const RULER_DRAG_THRESHOLD_PX = 3;
 // -- Component -----------------------------------------------------------------
 
 // The grabbable cap rides in the ruler, above the rows, with a short stem down to the line.
-const PlayheadCap: React.FC<{ ref: React.Ref<HTMLDivElement>; onMouseDown: React.MouseEventHandler }> = ({
+const PlayheadCap: React.FC<{ ref: React.Ref<HTMLDivElement>; onPointerDown: React.PointerEventHandler }> = ({
   ref,
-  onMouseDown,
+  onPointerDown,
 }) => (
   // react-doctor-disable-next-line react-doctor/no-permanent-will-change -- moved by the frame loop every frame while playing or scrolling, so it needs its own compositor layer
   <div ref={ref} aria-hidden="true" className="timeline-playhead-cap absolute inset-y-0 left-0 w-0 pointer-events-none">
     <div className="absolute top-[18px] bottom-0 -left-px w-0.5 bg-composer-accent" />
     {/* react-doctor-disable-next-line react-doctor/no-static-element-interactions -- a pointer-only grip; keyboard and assistive tech use the Playhead separator */}
     <div
-      className="absolute top-0.5 -left-2 flex justify-center gap-0.5 w-4 h-5 pt-1.5 rounded-[6px_6px_8px_8px] bg-composer-accent shadow-[inset_0_1px_0_color-mix(in_oklab,white_40%,transparent)] cursor-grab active:cursor-grabbing pointer-events-auto"
-      onMouseDown={onMouseDown}
+      className="absolute top-0.5 -left-2 flex justify-center gap-0.5 w-4 h-5 pt-1.5 rounded-[6px_6px_8px_8px] bg-composer-accent shadow-[inset_0_1px_0_color-mix(in_oklab,white_40%,transparent)] cursor-grab active:cursor-grabbing pointer-events-auto touch-none before:absolute before:-inset-y-3 before:-inset-x-3.5 before:content-['']"
+      onPointerDown={onPointerDown}
     >
       <i className="block w-[1.5px] h-2 rounded-[1px] bg-[color-mix(in_oklab,white_55%,transparent)]" />
       <i className="block w-[1.5px] h-2 rounded-[1px] bg-[color-mix(in_oklab,white_55%,transparent)]" />
@@ -93,7 +93,7 @@ const TimelinePlayhead: React.FC<TimelinePlayheadProps> = ({
   useEffect(() => {
     let yielded = false;
 
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: PointerEvent) => {
       const playhead = playheadRef.current;
       // A held button is a drag in progress, and hit testing on every move of it forces a layout.
       if (!playhead || e.buttons !== 0) return;
@@ -122,8 +122,8 @@ const TimelinePlayhead: React.FC<TimelinePlayheadProps> = ({
       }
     };
 
-    document.addEventListener("mousemove", onMove);
-    return () => document.removeEventListener("mousemove", onMove);
+    document.addEventListener("pointermove", onMove);
+    return () => document.removeEventListener("pointermove", onMove);
   }, [frame]);
 
   const drag = useMemo(
@@ -151,19 +151,32 @@ const TimelinePlayhead: React.FC<TimelinePlayheadProps> = ({
     const listening = new AbortController();
     const { signal } = listening;
     let pressX: number | null = null;
-    const onDown = (down: MouseEvent) => {
+    let activePointerId: number | null = null;
+    const onDown = (down: PointerEvent) => {
       if (down.button !== 0 || down.altKey || useTimelineStore.getState().markerMode) return;
       if (down.target instanceof Element && down.target.closest(".timeline-playhead-cap")) return;
+      activePointerId = down.pointerId;
       pressX = down.clientX;
     };
-    const onMove = (move: MouseEvent) => {
-      if (pressX === null || Math.abs(move.clientX - pressX) < RULER_DRAG_THRESHOLD_PX) return;
+    const onMove = (move: PointerEvent) => {
+      if (
+        pressX === null ||
+        activePointerId !== move.pointerId ||
+        Math.abs(move.clientX - pressX) < RULER_DRAG_THRESHOLD_PX
+      )
+        return;
       pressX = null;
-      drag.onMouseDown(move, true);
+      drag.onPointerDown(move, true);
     };
-    capHost.addEventListener("mousedown", onDown, { signal });
-    document.addEventListener("mousemove", onMove, { signal });
-    document.addEventListener("mouseup", () => (pressX = null), { signal });
+    const onUp = (up: PointerEvent) => {
+      if (activePointerId !== up.pointerId) return;
+      activePointerId = null;
+      pressX = null;
+    };
+    capHost.addEventListener("pointerdown", onDown, { signal });
+    document.addEventListener("pointermove", onMove, { signal });
+    document.addEventListener("pointerup", onUp, { signal });
+    document.addEventListener("pointercancel", onUp, { signal });
     return () => listening.abort();
   }, [capHost, drag]);
 
@@ -183,11 +196,11 @@ const TimelinePlayhead: React.FC<TimelinePlayheadProps> = ({
         data-guide-spot="playhead"
         data-guide-spot-clear="[data-overview-band]"
         aria-orientation="vertical"
-        className="timeline-playhead-bar absolute top-0 left-0 w-0.5 rounded-b-[1px] bg-composer-accent cursor-ew-resize pointer-events-auto expanded-hit-x-sm"
+        className="timeline-playhead-bar absolute top-0 left-0 w-0.5 rounded-b-[1px] bg-composer-accent cursor-ew-resize pointer-events-auto expanded-hit-x-sm touch-none"
         style={{ height: containerHeight }}
-        onMouseDown={drag.onMouseDown}
+        onPointerDown={drag.onPointerDown}
       />
-      {capHost && createPortal(<PlayheadCap ref={capRef} onMouseDown={drag.onMouseDown} />, capHost)}
+      {capHost && createPortal(<PlayheadCap ref={capRef} onPointerDown={drag.onPointerDown} />, capHost)}
     </div>
   );
 };

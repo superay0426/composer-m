@@ -26,8 +26,12 @@ const SyncGestureControls: React.FC<SyncGestureControlsProps> = ({
   handleHoldPointerRelease,
   handleTapPointerDown,
 }) => (
-  <div className="flex items-center justify-self-end gap-4">
-    {currentWord && <span className="text-xl font-semibold text-composer-text">{displayWord ?? currentWord}</span>}
+  <div className="flex items-center justify-self-end gap-4 max-[720px]:col-start-2 max-[720px]:row-start-1 max-[720px]:gap-1">
+    {currentWord && (
+      <span className="max-[720px]:max-w-[30vw] max-[720px]:truncate text-xl font-semibold text-composer-text">
+        {displayWord ?? currentWord}
+      </span>
+    )}
     <div className="flex items-center gap-2">
       <Key
         tabIndex={-1}
@@ -76,10 +80,12 @@ const SyncFooter: React.FC<SyncFooterProps> = ({
   gestureControls,
   status,
 }) => (
-  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 h-18 shrink-0 px-5 shadow-[inset_0_1px_0_var(--divider)] bg-[color-mix(in_oklab,var(--color-composer-bg-dark)_35%,transparent)]">
-    <TimingDisplay lastSyncedTime={lastSyncedTime} />
+  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-6 h-18 shrink-0 px-5 shadow-[inset_0_1px_0_var(--divider)] bg-[color-mix(in_oklab,var(--color-composer-bg-dark)_35%,transparent)] max-[720px]:grid-cols-[1fr_auto] max-[720px]:grid-rows-[auto_auto] max-[720px]:gap-x-2 max-[720px]:gap-y-1 max-[720px]:h-auto max-[720px]:min-h-16 max-[720px]:px-2 max-[720px]:py-1">
+    <div className="max-[720px]:col-start-1 max-[720px]:row-start-1">
+      <TimingDisplay lastSyncedTime={lastSyncedTime} />
+    </div>
 
-    <div className="text-[13px] text-center text-(--muted)">
+    <div className="min-w-0 text-[13px] text-center text-(--muted) max-[720px]:col-span-2 max-[720px]:row-start-2 max-[720px]:text-[11px] max-[720px]:leading-tight">
       {!isComplete && editMode && "Editing timings ・ click a word to re-record, or press Done to sync"}
       {status}
       {!status &&

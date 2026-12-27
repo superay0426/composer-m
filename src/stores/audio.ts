@@ -1,9 +1,10 @@
+import { create } from "zustand";
 import { readPlaybackClock } from "@/audio/playback-clock";
 import { type SeekReveal, seekWithReveal } from "@/audio/seek-reveal-intent";
+import { clearSeekTimeLock, lockedSeekTarget, lockSeekTime } from "@/audio/seek-time-lock";
 import type { SavedAudioSource } from "@/domain/project/audio-source";
 import type { SourceMetadata } from "@/domain/project/source-metadata";
 import { useSettingsStore } from "@/stores/settings";
-import { create } from "zustand";
 
 // -- Types --------------------------------------------------------------------
 
@@ -40,6 +41,8 @@ interface AudioActions {
   cancelYouTubeLoad: () => void;
   setIsPlaying: (isPlaying: boolean) => void;
   setCurrentTime: (time: number) => void;
+  setCurrentTimeFromAudio: (time: number) => void;
+  completeAudioSeek: (time: number) => void;
   setDuration: (duration: number) => void;
   setPlaybackRate: (rate: number) => void;
   restorePlaybackRates: (rates: { playbackRate: number; otherPlaybackRate: number }) => void;
@@ -57,7 +60,6 @@ interface AudioActions {
 const NORMAL_PLAYBACK_RATE = 1;
 const FULL_VOLUME = 1;
 const FIRST_OTHER_PLAYBACK_RATE = 0.75;
-
 function createInitialState(): AudioState {
   const settings = useSettingsStore.getState();
   const startRate = settings.rememberPlaybackRate ? settings.lastPlaybackRate : settings.defaultPlaybackRate;
@@ -110,7 +112,8 @@ function revertYouTubeLoad(state: AudioState): Partial<AudioState> {
 const useAudioStore = create<AudioState & AudioActions>((set, get) => ({
   ...INITIAL_STATE,
 
-  setSource: (source) =>
+  setSource: (source) => {
+    clearSeekTimeLock();
     set({
       source,
       currentTime: 0,
@@ -121,8 +124,10 @@ const useAudioStore = create<AudioState & AudioActions>((set, get) => ({
       youtubeFallbackSource: null,
       youtubeFallbackExpectedAudio: null,
       expectedAudio: null,
-    }),
-  setYouTubeSource: (videoId, file, details) =>
+    });
+  },
+  setYouTubeSource: (videoId, file, details) => {
+    clearSeekTimeLock();
     set((s) => ({
       source: { type: "youtube", videoId, file, details },
       currentTime: 0,
@@ -133,7 +138,8 @@ const useAudioStore = create<AudioState & AudioActions>((set, get) => ({
       youtubeFallbackSource: file ? null : fallbackBeforeYouTubeLoad(s),
       youtubeFallbackExpectedAudio: file ? null : fallbackExpectedAudioBeforeYouTubeLoad(s),
       expectedAudio: null,
-    })),
+    }));
+  },
   setYouTubeFile: (file, details) =>
     set((s) => {
       if (!s.source || s.source.type !== "youtube") return {};
@@ -145,7 +151,8 @@ const useAudioStore = create<AudioState & AudioActions>((set, get) => ({
         expectedAudio: null,
       };
     }),
-  expectProjectAudio: (saved) =>
+  expectProjectAudio: (saved) => {
+    clearSeekTimeLock();
     set({
       source: saved.kind === "youtube" ? { type: "youtube", videoId: saved.videoId, details: saved.details } : null,
       currentTime: 0,
@@ -156,13 +163,28 @@ const useAudioStore = create<AudioState & AudioActions>((set, get) => ({
       youtubeFallbackSource: null,
       youtubeFallbackExpectedAudio: null,
       expectedAudio: saved,
-    }),
-  failYouTubeLoad: (error, failure = "fetch-failed") =>
-    set((s) => ({ ...revertYouTubeLoad(s), youtubeLoadError: error, youtubeLoadFailure: failure })),
-  cancelYouTubeLoad: () =>
-    set((s) => ({ ...revertYouTubeLoad(s), youtubeLoadError: null, youtubeLoadFailure: "cancelled" })),
+    });
+  },
+  failYouTubeLoad: (error, failure = "fetch-failed") => {
+    clearSeekTimeLock();
+    set((s) => ({ ...revertYouTubeLoad(s), youtubeLoadError: error, youtubeLoadFailure: failure }));
+  },
+  cancelYouTubeLoad: () => {
+    clearSeekTimeLock();
+    set((s) => ({ ...revertYouTubeLoad(s), youtubeLoadError: null, youtubeLoadFailure: "cancelled" }));
+  },
   setIsPlaying: (isPlaying) => set({ isPlaying }),
   setCurrentTime: (currentTime) => set({ currentTime }),
+  setCurrentTimeFromAudio: (currentTime) => {
+    if (!Number.isFinite(currentTime)) return;
+    if (lockedSeekTarget(currentTime) !== null) return;
+    set({ currentTime });
+  },
+  completeAudioSeek: (currentTime) => {
+    if (!Number.isFinite(currentTime) || lockedSeekTarget(currentTime) !== null) return;
+    clearSeekTimeLock();
+    set({ currentTime });
+  },
   setDuration: (duration) => set({ duration }),
   setPlaybackRate: (playbackRate) => {
     if (!Number.isFinite(playbackRate) || playbackRate <= 0) return;
@@ -178,15 +200,23 @@ const useAudioStore = create<AudioState & AudioActions>((set, get) => ({
   toggleMute: () => set((s) => ({ isMuted: !s.isMuted })),
   setIsLoading: (isLoading) => set({ isLoading }),
   setYouTubeLoadError: (youtubeLoadError) => set({ youtubeLoadError }),
-  registerAudioElement: (audioElement) => set({ audioElement }),
+  registerAudioElement: (audioElement) => {
+    if (get().audioElement !== audioElement) clearSeekTimeLock();
+    set({ audioElement });
+  },
   seekTo: (time, reveal) => {
     if (!Number.isFinite(time) || time < 0) return;
     const audio = get().audioElement;
+    if (audio) lockSeekTime(time);
+    else clearSeekTimeLock();
     if (audio && reveal) seekWithReveal(audio, time, reveal);
     else if (audio) audio.currentTime = time;
     set({ currentTime: time });
   },
-  reset: () => set(createInitialState()),
+  reset: () => {
+    clearSeekTimeLock();
+    set(createInitialState());
+  },
 }));
 
 // -- Readers ------------------------------------------------------------------
@@ -205,7 +235,9 @@ function toggledPlaybackRate(): number {
 
 function livePlaybackTime(): number {
   const { audioElement, currentTime } = useAudioStore.getState();
-  return audioElement ? readPlaybackClock(audioElement) : currentTime;
+  if (!audioElement) return currentTime;
+  const time = readPlaybackClock(audioElement);
+  return lockedSeekTarget(time) ?? time;
 }
 
 function seekBy(seconds: number): void {
@@ -230,15 +262,15 @@ function isActiveAudioFile(file: File): boolean {
   return source?.type === "file" && source.file === file;
 }
 
+export type { AudioSource, YouTubeLoadFailure };
 export {
   FULL_VOLUME,
-  NORMAL_PLAYBACK_RATE,
   isActiveAudioFile,
   livePlaybackTime,
+  NORMAL_PLAYBACK_RATE,
   playableFile,
   seekBy,
   slowerPlaybackRate,
   toggledPlaybackRate,
   useAudioStore,
 };
-export type { AudioSource, YouTubeLoadFailure };
