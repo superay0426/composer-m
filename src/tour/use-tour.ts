@@ -1,12 +1,12 @@
+import type { Driver, DriveStep, PopoverDOM } from "driver.js";
+import { useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useEscapeLayerStackStore } from "@/stores/escape-layer-stack";
 import { keepFieldArrowKeysFromTour } from "@/tour/field-arrow-keys";
 import type { GuideCardState } from "@/tour/guide-card";
-import { injectProgressBar } from "@/tour/progress-bar";
 import { leaveImportLyricsDialog } from "@/tour/import-lyrics-steps";
-import { BEST_PRACTICES_STEP_TITLE, type GatedStep, TOUR_GATED_STEPS, createTourSteps } from "@/tour/tour-steps";
-import { type DriveStep, type Driver, type PopoverDOM, driver } from "driver.js";
-import { useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { injectProgressBar } from "@/tour/progress-bar";
+import { BEST_PRACTICES_STEP_TITLE, createTourSteps, type GatedStep, TOUR_GATED_STEPS } from "@/tour/tour-steps";
 
 // -- Constants ----------------------------------------------------------------
 
@@ -70,6 +70,7 @@ interface UseTourOptions {
 
 function useTour({ onOpenBestPractices }: UseTourOptions) {
   const driverRef = useRef<Driver | null>(null);
+  const launchGenerationRef = useRef(0);
   const releaseModalRef = useRef<(() => void) | null>(null);
   const releaseArrowGuardRef = useRef<(() => void) | null>(null);
   const gateIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -89,6 +90,7 @@ function useTour({ onOpenBestPractices }: UseTourOptions) {
   }, []);
 
   const destroyDriver = useCallback(() => {
+    launchGenerationRef.current += 1;
     const tourDriver = driverRef.current;
     driverRef.current = null;
     tourDriver?.destroy();
@@ -106,9 +108,20 @@ function useTour({ onOpenBestPractices }: UseTourOptions) {
   }, [destroyDriver, onOpenBestPractices]);
 
   const launchDriver = useCallback(
-    (steps: DriveStep[], startIndex: number) => {
+    async (steps: DriveStep[], startIndex: number) => {
       destroyDriver();
-      const tourDriver = driver({
+      const launchGeneration = launchGenerationRef.current;
+      let createDriver: typeof import("driver.js")["driver"];
+      try {
+        const [driverModule] = await Promise.all([import("driver.js")]);
+        createDriver = driverModule.driver;
+      } catch (error) {
+        console.warn(LOG_PREFIX, "could not load the tour", error);
+        return;
+      }
+      if (launchGeneration !== launchGenerationRef.current) return;
+
+      const tourDriver = createDriver({
         steps,
         popoverClass: "composer-tour",
         overlayColor: "#000",
@@ -168,7 +181,7 @@ function useTour({ onOpenBestPractices }: UseTourOptions) {
           gateSuccessTimeoutRef.current = setTimeout(() => {
             gateSuccessTimeoutRef.current = null;
             setGuideCard(null);
-            launchDriver(patchedSteps, nextStepIndex);
+            void launchDriver(patchedSteps, nextStepIndex);
           }, GATE_SUCCESS_DELAY);
         }
       }, GATE_CHECK_INTERVAL);
@@ -223,7 +236,7 @@ function useTour({ onOpenBestPractices }: UseTourOptions) {
     }
 
     if (nextIdx < steps.length) {
-      launchDriver(patchStepsWithGates(steps), nextIdx);
+      void launchDriver(patchStepsWithGates(steps), nextIdx);
     }
   }, [guideCard, clearGateTimers, launchDriver, patchStepsWithGates, openBestPractices]);
 
@@ -231,7 +244,7 @@ function useTour({ onOpenBestPractices }: UseTourOptions) {
     (startIndex?: number) => {
       clearGateTimers();
       setGuideCard(null);
-      launchDriver(patchStepsWithGates(createTourSteps(openBestPractices)), startIndex ?? 0);
+      void launchDriver(patchStepsWithGates(createTourSteps(openBestPractices)), startIndex ?? 0);
     },
     [clearGateTimers, launchDriver, patchStepsWithGates, openBestPractices],
   );
