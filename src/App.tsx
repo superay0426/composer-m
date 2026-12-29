@@ -1,3 +1,7 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { domAnimation, LazyMotion } from "motion/react";
+import { Activity, useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AudioEngine } from "@/audio/audio-engine";
 import { useUnisonFeatures } from "@/hooks/unison/useUnisonFeatures";
 import { useAutoSeparate } from "@/hooks/useAutoSeparate";
@@ -33,12 +37,6 @@ import { useProjectStore } from "@/stores/project";
 import { useUIStore } from "@/stores/ui";
 import { GuideCard } from "@/tour/guide-card";
 import { useTour } from "@/tour/use-tour";
-import { useRangePlayback } from "@/views/timeline/use-range-playback";
-import "@/tour/tour-theme.css";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { domAnimation, LazyMotion } from "motion/react";
-import { Activity, useCallback, useEffect, useEffectEvent, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AppHeader } from "@/ui/app-header";
 import { HelpModal } from "@/ui/help-modal";
 import { OverlayHosts } from "@/ui/overlay-hosts";
@@ -48,6 +46,7 @@ import { EDITOR_PATH, LIBRARY_PATH, screenForPath } from "@/utils/app-routes";
 import { EditorScreen } from "@/views/editor-screen";
 import { LibraryScreen } from "@/views/library/library-screen";
 import { LyricsImportModalHost } from "@/views/lyrics-import-modal/lyrics-import-modal-host";
+import { useRangePlayback } from "@/views/timeline/use-range-playback";
 import { UnisonScreen } from "@/views/unison/unison-screen";
 
 // -- Constants ----------------------------------------------------------------
@@ -62,6 +61,7 @@ const MusicBrainzWarmup: React.FC = () => {
 };
 
 const AppShell: React.FC = () => {
+  const shellRef = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const screen = screenForPath(pathname);
@@ -87,6 +87,35 @@ const AppShell: React.FC = () => {
   });
   const resumeTourLater = useEffectEvent(() => resumeOrStartTour());
   if (!isEditor && tourRequested) setTourRequested(false);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    const viewport = window.visualViewport;
+    if (!shell || !viewport) return;
+
+    const syncViewport = () => {
+      const keyboardOpen =
+        window.matchMedia("(max-width: 720px) and (pointer: coarse)").matches &&
+        window.innerHeight - viewport.height > 120;
+      if (keyboardOpen) {
+        shell.style.setProperty("--app-visual-viewport-height", `${viewport.height}px`);
+        shell.dataset.virtualKeyboardOpen = "";
+      } else {
+        shell.style.removeProperty("--app-visual-viewport-height");
+        delete shell.dataset.virtualKeyboardOpen;
+      }
+    };
+
+    syncViewport();
+    viewport.addEventListener("resize", syncViewport);
+    window.addEventListener("resize", syncViewport);
+    return () => {
+      viewport.removeEventListener("resize", syncViewport);
+      window.removeEventListener("resize", syncViewport);
+      shell.style.removeProperty("--app-visual-viewport-height");
+      delete shell.dataset.virtualKeyboardOpen;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isEditor || !tourRequested) return;
@@ -161,8 +190,9 @@ const AppShell: React.FC = () => {
 
   return (
     <div
+      ref={shellRef}
       data-screen={screen}
-      className="flex flex-col h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] bg-composer-bg-dark text-composer-text"
+      className="flex flex-col h-[var(--app-visual-viewport-height,100dvh)] overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] bg-composer-bg-dark text-composer-text"
     >
       <MusicBrainzWarmup />
       <AppHeader

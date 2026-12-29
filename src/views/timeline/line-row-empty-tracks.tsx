@@ -133,7 +133,7 @@ const EmptyWordTrack: React.FC<EmptyWordTrackProps> = ({ line, lineIndex, durati
       onContextMenu={(e) => openTrackContextMenu(e, line.id, lineIndex, "word")}
     >
       <div
-        className="sticky left-[48px] z-10 inline-flex items-center gap-2 px-3 text-xs text-composer-text-muted italic bg-composer-bg/80 backdrop-blur-sm"
+        className="sticky left-[48px] z-10 inline-flex items-center gap-2 px-3 text-xs text-composer-text-muted italic bg-composer-bg/80 backdrop-blur-sm max-[720px]:backdrop-blur-none"
         style={{ height: rowHeight, maxWidth: "calc(100% - 48px)" }}
       >
         <span className="truncate pr-0.5">{truncateLabel(displayText, MAIN_LABEL_MAX_CHARS)}</span>

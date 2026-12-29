@@ -229,10 +229,15 @@ const BraccatoRenderer: React.FC<BraccatoRendererProps> = ({
                 label="Resume autoscroll"
                 icon={<IconArrowDown className="size-4" />}
                 onClick={resumeAutoscroll}
-                className="shadow-2xl backdrop-blur-md"
+                className="shadow-2xl backdrop-blur-md max-[720px]:shadow-lg max-[720px]:backdrop-blur-none"
               />
             ) : (
-              <Button variant="secondary" hasIcon onClick={resumeAutoscroll} className="shadow-2xl backdrop-blur-md">
+              <Button
+                variant="secondary"
+                hasIcon
+                onClick={resumeAutoscroll}
+                className="shadow-2xl backdrop-blur-md max-[720px]:shadow-lg max-[720px]:backdrop-blur-none"
+              >
                 <IconArrowDown className="size-4" />
                 Resume autoscroll
               </Button>

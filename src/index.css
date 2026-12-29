@@ -279,6 +279,12 @@ braccato-lyrics [data-outside-focus] {
   }
 }
 
+@media (max-width: 720px) and (pointer: coarse) {
+  [data-virtual-keyboard-open] [data-edit-preview] {
+    display: none;
+  }
+}
+
 /* Geist Mono base weight */
 @layer base {
   .font-mono {
