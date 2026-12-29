@@ -1,6 +1,6 @@
-import { focusAndSelectOnMount } from "@/utils/focus-and-select-on-mount";
-import { getNudgeAmount, formatTimeMs, parseTimeMs } from "@/utils/sync-helpers";
 import { useState } from "react";
+import { focusAndSelectOnMount } from "@/utils/focus-and-select-on-mount";
+import { formatTimeMs, getNudgeAmount, parseTimeMs } from "@/utils/sync-helpers";
 
 // -- Interfaces ---------------------------------------------------------------
 
@@ -64,7 +64,8 @@ const TimeNudgeInput: React.FC<TimeNudgeInputProps> = ({
       <button
         type="button"
         onClick={(e) => canDecrease && handleNudgeClick(e, -getNudgeAmount())}
-        className={`px-[3px] rounded ${
+        aria-label="Nudge earlier"
+        className={`relative min-w-5 rounded px-[3px] touch-manipulation transition-[background-color,scale] active:scale-90 active:bg-(--layer-2) max-[720px]:min-h-8 max-[720px]:min-w-7 ${
           canDecrease
             ? "text-(--muted) hover:text-composer-text hover:bg-(--layer-2) cursor-pointer"
             : "text-(--muted) opacity-30 cursor-not-allowed"
@@ -88,7 +89,7 @@ const TimeNudgeInput: React.FC<TimeNudgeInputProps> = ({
         <button
           type="button"
           onClick={handleStartEdit}
-          className="px-0.5 text-composer-accent-text hover:underline cursor-text"
+          className="px-0.5 text-composer-accent-text hover:underline cursor-text touch-manipulation"
         >
           {formatTimeMs(value)}
         </button>
@@ -96,7 +97,8 @@ const TimeNudgeInput: React.FC<TimeNudgeInputProps> = ({
       <button
         type="button"
         onClick={(e) => canIncrease && handleNudgeClick(e, getNudgeAmount())}
-        className={`px-[3px] rounded ${
+        aria-label="Nudge later"
+        className={`relative min-w-5 rounded px-[3px] touch-manipulation transition-[background-color,scale] active:scale-90 active:bg-(--layer-2) max-[720px]:min-h-8 max-[720px]:min-w-7 ${
           canIncrease
             ? "text-(--muted) hover:text-composer-text hover:bg-(--layer-2) cursor-pointer"
             : "text-(--muted) opacity-30 cursor-not-allowed"

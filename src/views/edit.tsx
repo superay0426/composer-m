@@ -384,7 +384,7 @@ const EditPanel: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex flex-col flex-1 min-h-0 gap-3 p-4">
+      <div className="flex flex-col flex-1 min-h-0 gap-3 p-4 max-[720px]:gap-2 max-[720px]:p-2">
         {lastImportResult && (
           <ImportSuccessBanner
             result={lastImportResult.parsed}
@@ -393,9 +393,9 @@ const EditPanel: React.FC = () => {
           />
         )}
 
-        <div className="flex flex-1 min-h-0 gap-4">
+        <div className="flex flex-1 min-h-0 gap-4 max-[720px]:flex-col max-[720px]:gap-3">
           {/* Input */}
-          <div className="flex flex-col flex-1 min-w-0">
+          <div className="flex flex-col flex-1 min-w-0 min-h-0">
             <div className="flex items-center justify-between h-7 mb-2">
               <label htmlFor={textareaId} className="text-[13px] font-medium select-none text-(--label)">
                 Paste or type lyrics
@@ -419,13 +419,13 @@ const EditPanel: React.FC = () => {
               onCompositionEnd={textareaChange.onCompositionEnd}
               onPaste={handlePaste}
               placeholder={LYRICS_TEXTAREA_PLACEHOLDER}
-              className="flex-1 py-2 px-3.5 text-sm font-medium leading-7 border rounded-xl resize-none bg-(--well) border-(--edge) caret-composer-accent focus:outline-none focus:border-(--lit-ring) placeholder:text-(--muted)"
+              className="flex-1 min-h-0 py-2 px-3.5 text-sm font-medium leading-7 border rounded-xl resize-none bg-(--well) border-(--edge) caret-composer-accent focus:outline-none focus:border-(--lit-ring) placeholder:text-(--muted) touch-pan-y"
               spellCheck={false}
             />
           </div>
 
           {/* Preview */}
-          <div className="flex flex-col flex-1 min-w-0">
+          <div data-edit-preview className="flex flex-col flex-1 min-w-0 min-h-0">
             <PreviewSelectionBar
               selectedCount={selectedLines.size}
               onAssignAgent={handleBulkAgentChange}

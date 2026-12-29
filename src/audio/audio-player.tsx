@@ -52,7 +52,7 @@ const PlayKey: React.FC = () => {
       data-guide-spot="play"
       onClick={pressPlayKey}
       aria-label={showsPause ? "Pause" : "Play"}
-      className="w-[54px]"
+      className="w-[54px] touch-manipulation"
     >
       <Glyph aria-hidden="true" className={cn("size-5", showsPause && "text-composer-accent-text")} />
     </Key>
