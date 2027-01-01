@@ -37,18 +37,27 @@ import { useRangePlayback } from "@/views/timeline/use-range-playback";
 import "@/tour/tour-theme.css";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { domAnimation, LazyMotion } from "motion/react";
-import { Activity, useCallback, useEffect, useEffectEvent, useState } from "react";
+import { Activity, lazy, Suspense, useCallback, useEffect, useEffectEvent, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AppHeader } from "@/ui/app-header";
-import { HelpModal } from "@/ui/help-modal";
 import { OverlayHosts } from "@/ui/overlay-hosts";
 import { APP_SETTING_LINK_HOST, SettingLinkContext } from "@/ui/setting-link-context";
-import { SettingsModal } from "@/ui/settings-modal";
 import { EDITOR_PATH, LIBRARY_PATH, screenForPath } from "@/utils/app-routes";
-import { EditorScreen } from "@/views/editor-screen";
-import { LibraryScreen } from "@/views/library/library-screen";
 import { LyricsImportModalHost } from "@/views/lyrics-import-modal/lyrics-import-modal-host";
-import { UnisonScreen } from "@/views/unison/unison-screen";
+
+const HelpModal = lazy(() => import("@/ui/help-modal").then(({ HelpModal }) => ({ default: HelpModal })));
+const SettingsModal = lazy(() =>
+  import("@/ui/settings-modal").then(({ SettingsModal }) => ({ default: SettingsModal })),
+);
+const EditorScreen = lazy(() =>
+  import("@/views/editor-screen").then(({ EditorScreen }) => ({ default: EditorScreen })),
+);
+const LibraryScreen = lazy(() =>
+  import("@/views/library/library-screen").then(({ LibraryScreen }) => ({ default: LibraryScreen })),
+);
+const UnisonScreen = lazy(() =>
+  import("@/views/unison/unison-screen").then(({ UnisonScreen }) => ({ default: UnisonScreen })),
+);
 
 // -- Constants ----------------------------------------------------------------
 
@@ -61,12 +70,20 @@ const MusicBrainzWarmup: React.FC = () => {
   return null;
 };
 
+const ScreenFallback: React.FC = () => (
+  <div className="flex flex-1 items-center justify-center min-h-0 text-(--muted) text-sm">Loading Composer</div>
+);
+
 const AppShell: React.FC = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const screen = screenForPath(pathname);
   const isEditor = screen === "editor";
   const unisonEnabled = useUnisonFeatures().enabled;
+  const [libraryVisited, setLibraryVisited] = useState(screen === "library");
+  if (screen === "library" && !libraryVisited) setLibraryVisited(true);
+  const [editorVisited, setEditorVisited] = useState(isEditor);
+  if (isEditor && !editorVisited) setEditorVisited(true);
   const [unisonVisited, setUnisonVisited] = useState(screen === "unison");
   if (screen === "unison" && !unisonVisited) setUnisonVisited(true);
   const setActiveTab = useProjectStore((s) => s.setActiveTab);
@@ -79,8 +96,12 @@ const AppShell: React.FC = () => {
   const closeHelp = useUIStore((s) => s.closeHelp);
   const [tourRequested, setTourRequested] = useState(false);
   const settingsOpen = useUIStore((s) => s.settingsOpen);
+  const [settingsVisited, setSettingsVisited] = useState(settingsOpen);
+  if (settingsOpen && !settingsVisited) setSettingsVisited(true);
   const openSettings = useUIStore((s) => s.openSettings);
   const closeSettings = useUIStore((s) => s.closeSettings);
+  const [helpVisited, setHelpVisited] = useState(helpOpen);
+  if (helpOpen && !helpVisited) setHelpVisited(true);
   const openBestPractices = useCallback(() => openHelp("best-practices"), [openHelp]);
   const { resumeOrStartTour, guideCard, skipGuideCard } = useTour({
     onOpenBestPractices: openBestPractices,
@@ -171,26 +192,44 @@ const AppShell: React.FC = () => {
         onHelpOpen={() => openHelp()}
         onTourStart={startTourFromHeader}
       />
-      <HelpModal
-        key={`help-${helpSession}`}
-        isOpen={helpOpen}
-        initialSection={helpLocation.section}
-        initialScrollTop={helpLocation.scrollTop}
-        initialQuery={helpLocation.query}
-        onClose={closeHelp}
-      />
-      <SettingsModal key={`settings-${settingsSession}`} isOpen={settingsOpen} onClose={closeSettings} />
+      {helpVisited && (
+        <Suspense fallback={null}>
+          <HelpModal
+            key={`help-${helpSession}`}
+            isOpen={helpOpen}
+            initialSection={helpLocation.section}
+            initialScrollTop={helpLocation.scrollTop}
+            initialQuery={helpLocation.query}
+            onClose={closeHelp}
+          />
+        </Suspense>
+      )}
+      {settingsVisited && (
+        <Suspense fallback={null}>
+          <SettingsModal key={`settings-${settingsSession}`} isOpen={settingsOpen} onClose={closeSettings} />
+        </Suspense>
+      )}
       <Activity mode={screen === "library" ? "visible" : "hidden"}>
-        <LibraryScreen />
+        {libraryVisited && (
+          <Suspense fallback={<ScreenFallback />}>
+            <LibraryScreen />
+          </Suspense>
+        )}
       </Activity>
       {unisonVisited && unisonEnabled && (
         <Activity mode={screen === "unison" ? "visible" : "hidden"}>
-          <UnisonScreen />
+          <Suspense fallback={<ScreenFallback />}>
+            <UnisonScreen />
+          </Suspense>
         </Activity>
       )}
       {screen === "unison" && !unisonEnabled && <Navigate to={LIBRARY_PATH} replace />}
       <Activity mode={isEditor ? "visible" : "hidden"}>
-        <EditorScreen />
+        {editorVisited && (
+          <Suspense fallback={<ScreenFallback />}>
+            <EditorScreen />
+          </Suspense>
+        )}
       </Activity>
       {source && <AudioEngine />}
       <GuideCard state={guideCard} onSkip={skipGuideCard} />

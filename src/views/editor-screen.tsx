@@ -1,46 +1,59 @@
+import { Activity, lazy, memo, Suspense, useEffect, useState } from "react";
 import { AudioPlayer } from "@/audio/audio-player";
 import type { ProjectTab } from "@/domain/project/tab";
+import { GuideHost } from "@/guide/guide-host";
+import { useTransportDeckShown } from "@/hooks/use-transport-deck-shown";
 import { useHistoryShortcuts } from "@/hooks/useHistoryShortcuts";
 import { useMissingAudioNotice } from "@/hooks/useMissingAudioNotice";
-import { useTransportDeckShown } from "@/hooks/use-transport-deck-shown";
-import { GuideHost } from "@/guide/guide-host";
 import { useProjectStore } from "@/stores/project";
 import { useSettingsStore } from "@/stores/settings";
-import { EditPanel } from "@/views/edit";
-import { ExportPanel } from "@/views/export";
-import { ImportPanel } from "@/views/import";
-import { LanguagesPanel } from "@/views/languages";
-import { PreviewPanel } from "@/views/preview";
-import { SyncPanel } from "@/views/sync/sync-panel";
-import { useReleaseTimelineCachesWithEditor } from "@/views/timeline/release-timeline-caches";
-import { TimelinePanel } from "@/views/timeline/timeline-panel";
 import { cn } from "@/utils/cn";
 import { followLyricLines } from "@/views/timeline/follow-lyric-lines";
-import { Activity, memo, useEffect, useState } from "react";
+import { useReleaseTimelineCachesWithEditor } from "@/views/timeline/release-timeline-caches";
 
 // -- Interfaces ---------------------------------------------------------------
 
 interface TabPanelProps {
   tab: ProjectTab;
-  Panel: React.FC;
+  Panel: React.ComponentType;
   isActive: boolean;
 }
 
 interface PanelContentProps {
-  Panel: React.FC;
+  Panel: React.ComponentType;
   isActive: boolean;
 }
 
 // -- Constants ----------------------------------------------------------------
 
-const PANELS: readonly { tab: ProjectTab; Panel: React.FC }[] = [
-  { tab: "import", Panel: ImportPanel },
-  { tab: "edit", Panel: EditPanel },
-  { tab: "languages", Panel: LanguagesPanel },
-  { tab: "sync", Panel: SyncPanel },
-  { tab: "timeline", Panel: TimelinePanel },
-  { tab: "preview", Panel: PreviewPanel },
-  { tab: "export", Panel: ExportPanel },
+const PANELS: readonly { tab: ProjectTab; Panel: React.ComponentType }[] = [
+  {
+    tab: "import",
+    Panel: lazy(() => import("@/views/import").then(({ ImportPanel }) => ({ default: ImportPanel }))),
+  },
+  { tab: "edit", Panel: lazy(() => import("@/views/edit").then(({ EditPanel }) => ({ default: EditPanel }))) },
+  {
+    tab: "languages",
+    Panel: lazy(() => import("@/views/languages").then(({ LanguagesPanel }) => ({ default: LanguagesPanel }))),
+  },
+  {
+    tab: "sync",
+    Panel: lazy(() => import("@/views/sync/sync-panel").then(({ SyncPanel }) => ({ default: SyncPanel }))),
+  },
+  {
+    tab: "timeline",
+    Panel: lazy(() =>
+      import("@/views/timeline/timeline-panel").then(({ TimelinePanel }) => ({ default: TimelinePanel })),
+    ),
+  },
+  {
+    tab: "preview",
+    Panel: lazy(() => import("@/views/preview").then(({ PreviewPanel }) => ({ default: PreviewPanel }))),
+  },
+  {
+    tab: "export",
+    Panel: lazy(() => import("@/views/export").then(({ ExportPanel }) => ({ default: ExportPanel }))),
+  },
 ];
 
 const TABS_WITH_OWN_HISTORY_KEYS: ReadonlySet<ProjectTab> = new Set(["edit", "sync", "timeline"]);
@@ -51,7 +64,16 @@ const rendersOnlyOnReveal = (previous: PanelContentProps, next: PanelContentProp
   previous.Panel === next.Panel && (previous.isActive || !next.isActive);
 
 // Panels read their own stores; the shell renders one only as it is revealed, so it shows current state.
-const PanelContent = memo<PanelContentProps>(({ Panel }) => <Panel />, rendersOnlyOnReveal);
+const PanelContent = memo<PanelContentProps>(
+  ({ Panel }) => (
+    <Suspense
+      fallback={<div className="flex h-full items-center justify-center text-(--muted) text-sm">Loading...</div>}
+    >
+      <Panel />
+    </Suspense>
+  ),
+  rendersOnlyOnReveal,
+);
 
 const TabPanel = memo<TabPanelProps>(({ tab, Panel, isActive }) => (
   <Activity mode={isActive ? "visible" : "hidden"}>
